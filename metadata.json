@@ -1,0 +1,6 @@
+{
+  "name": "Meridian Examination System",
+  "description": "A secure smart online examination platform with separate Student, Faculty, and Administrator dashboards, exam scheduling, pre-exam verification, locked examination mode, randomization, proctoring logs, automated evaluation, and downloadable reports.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

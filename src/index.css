@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+:root {
+  font-family: "Plus Jakarta Sans", system-ui, sans-serif;
+  color: #162033;
+  background: #f4f6fa;
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; min-width: 320px; min-height: 100vh; }
+button, input, select { font: inherit; }

@@ -22,12 +22,87 @@ type Exam = {
   proctored: boolean;
 };
 
+type Account = {
+  name: string;
+  email: string;
+  passwordHash: string;
+};
+
 const initialExams: Exam[] = [
   { id: 1, title: "Data Structures Mid-Term", subject: "Computer Science", date: "2026-12-30", duration: 90, proctored: true },
   { id: 2, title: "Design Fundamentals", subject: "Design", date: "2027-01-08", duration: 60, proctored: false },
 ];
 
-function App() {
+async function hashPassword(password: string): Promise<string> {
+  const bytes = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(password));
+  return Array.from(new Uint8Array(bytes)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+function AuthScreen({ onAuthenticated }: { onAuthenticated: (name: string) => void }) {
+  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+
+  const handleSubmit = async (event: FormEvent) => {
+    event.preventDefault();
+    setError("");
+    const normalizedEmail = email.trim().toLowerCase();
+    const stored = localStorage.getItem("examination-accounts");
+    const accounts = stored ? JSON.parse(stored) as Account[] : [];
+    const passwordHash = await hashPassword(password);
+
+    if (mode === "signup") {
+      if (!name.trim()) {
+        setError("Enter your name.");
+        return;
+      }
+      if (accounts.some((account) => account.email === normalizedEmail)) {
+        setError("An account with this email already exists.");
+        return;
+      }
+      const newAccount: Account = { name: name.trim(), email: normalizedEmail, passwordHash };
+      localStorage.setItem("examination-accounts", JSON.stringify([...accounts, newAccount]));
+      onAuthenticated(newAccount.name);
+      return;
+    }
+
+    const account = accounts.find((item) => item.email === normalizedEmail);
+    if (!account || account.passwordHash !== passwordHash) {
+      setError("Invalid email or password.");
+      return;
+    }
+    onAuthenticated(account.name);
+  };
+
+  return (
+    <div className="grid min-h-screen place-items-center bg-gradient-to-br from-slate-100 to-blue-100 p-5">
+      <div className="w-full max-w-md rounded-2xl bg-white p-7 shadow-xl">
+        <div className="mb-7 flex items-center gap-3">
+          <div className="grid h-11 w-11 place-items-center rounded-xl bg-blue-600 text-white"><GraduationCap /></div>
+          <div><p className="text-lg font-bold">Sanjivani Test Hub</p><p className="text-sm text-slate-500">Examination management</p></div>
+        </div>
+        <div className="mb-6 grid grid-cols-2 rounded-lg bg-slate-100 p-1">
+          <button type="button" onClick={() => { setMode("login"); setError(""); }} className={`rounded-md px-3 py-2 text-sm font-semibold ${mode === "login" ? "bg-white shadow" : "text-slate-500"}`}>Login</button>
+          <button type="button" onClick={() => { setMode("signup"); setError(""); }} className={`rounded-md px-3 py-2 text-sm font-semibold ${mode === "signup" ? "bg-white shadow" : "text-slate-500"}`}>Sign Up</button>
+        </div>
+        <h1 className="text-2xl font-bold">{mode === "login" ? "Welcome back" : "Create your account"}</h1>
+        <p className="mt-2 text-sm text-slate-500">{mode === "login" ? "Login to manage examinations." : "Sign up to create and manage examinations."}</p>
+        <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+          {mode === "signup" && <label className="block"><span className="mb-2 block text-sm font-semibold">Full name</span><input value={name} onChange={(e) => setName(e.target.value)} required className="w-full rounded-lg border border-slate-300 px-3 py-3"/></label>}
+          <label className="block"><span className="mb-2 block text-sm font-semibold">Email</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="w-full rounded-lg border border-slate-300 px-3 py-3"/></label>
+          <label className="block"><span className="mb-2 block text-sm font-semibold">Password</span><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} className="w-full rounded-lg border border-slate-300 px-3 py-3"/></label>
+          {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+          <button type="submit" className="w-full rounded-lg bg-blue-600 px-4 py-3 font-semibold text-white hover:bg-blue-700">{mode === "login" ? "Login" : "Sign Up"}</button>
+        </form>
+        <p className="mt-5 text-center text-xs text-slate-400">Accounts are stored only in this browser for this local demo.</p>
+      </div>
+    </div>
+  );
+}
+
+function App({ userName, onLogout }: { userName: string; onLogout: () => void }) {
   const [exams, setExams] = useState<Exam[]>(initialExams);
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("Computer Science");
@@ -66,7 +141,7 @@ function App() {
       <main className="min-w-0 flex-1">
         <header className="flex h-20 items-center justify-between border-b border-slate-200 bg-white px-5 md:px-8">
           <div><p className="text-xl font-bold">Exam Management</p><p className="text-sm text-slate-500">Create and manage examinations</p></div>
-          <button className="flex items-center gap-2 rounded-full border border-slate-200 px-3 py-2 text-sm"><span className="grid h-8 w-8 place-items-center rounded-full bg-blue-100 font-bold text-blue-700">FA</span><ChevronDown size={16}/></button>
+          <button onClick={onLogout} title="Logout" className="flex items-center gap-2 rounded-full border border-slate-200 px-3 py-2 text-sm"><span className="grid h-8 w-8 place-items-center rounded-full bg-blue-100 font-bold text-blue-700">{userName.slice(0, 2).toUpperCase()}</span><span>{userName}</span><ChevronDown size={16}/></button>
         </header>
 
         <div className="mx-auto max-w-6xl p-5 md:p-8">
@@ -147,4 +222,24 @@ function App() {
   );
 }
 
-createRoot(document.getElementById("root")!).render(<React.StrictMode><App /></React.StrictMode>);
+function Root() {
+  const [authenticated, setAuthenticated] = useState(() => sessionStorage.getItem("examination-authenticated") === "true");
+  const [userName, setUserName] = useState(() => sessionStorage.getItem("examination-user") || "");
+
+  const authenticate = (name: string) => {
+    sessionStorage.setItem("examination-authenticated", "true");
+    sessionStorage.setItem("examination-user", name);
+    setUserName(name);
+    setAuthenticated(true);
+  };
+
+  const logout = () => {
+    sessionStorage.removeItem("examination-authenticated");
+    sessionStorage.removeItem("examination-user");
+    setAuthenticated(false);
+  };
+
+  return authenticated ? <App userName={userName} onLogout={logout} /> : <AuthScreen onAuthenticated={authenticate} />;
+}
+
+createRoot(document.getElementById("root")!).render(<React.StrictMode><Root /></React.StrictMode>);

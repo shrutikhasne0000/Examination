@@ -39,19 +39,37 @@ async function hashPassword(password: string): Promise<string> {
 }
 
 function AuthScreen({ onAuthenticated }: { onAuthenticated: (name: string) => void }) {
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mode, setMode] = useState<"login" | "signup" | "forgot">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError("");
+    setSuccess("");
     const normalizedEmail = email.trim().toLowerCase();
     const stored = localStorage.getItem("examination-accounts");
     const accounts = stored ? JSON.parse(stored) as Account[] : [];
     const passwordHash = await hashPassword(password);
+
+    if (mode === "forgot") {
+      const accountIndex = accounts.findIndex((account) => account.email === normalizedEmail);
+      if (accountIndex === -1) {
+        setError("No account found with this email.");
+        return;
+      }
+      const updatedAccounts = [...accounts];
+      updatedAccounts[accountIndex] = { ...updatedAccounts[accountIndex], passwordHash };
+      localStorage.setItem("examination-accounts", JSON.stringify(updatedAccounts));
+      setSuccess("Password reset successfully. Login with your new password.");
+      setMode("login");
+      setPassword("");
+      setEmail("");
+      return;
+    }
 
     if (mode === "signup") {
       if (!name.trim()) {
@@ -83,20 +101,24 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (name: string) => vo
           <div className="grid h-11 w-11 place-items-center rounded-xl bg-blue-600 text-white"><GraduationCap /></div>
           <div><p className="text-lg font-bold">Sanjivani Test Hub</p><p className="text-sm text-slate-500">Examination management</p></div>
         </div>
-        <div className="mb-6 grid grid-cols-2 rounded-lg bg-slate-100 p-1">
-          <button type="button" onClick={() => { setMode("login"); setError(""); }} className={`rounded-md px-3 py-2 text-sm font-semibold ${mode === "login" ? "bg-white shadow" : "text-slate-500"}`}>Login</button>
-          <button type="button" onClick={() => { setMode("signup"); setError(""); }} className={`rounded-md px-3 py-2 text-sm font-semibold ${mode === "signup" ? "bg-white shadow" : "text-slate-500"}`}>Sign Up</button>
-        </div>
-        <h1 className="text-2xl font-bold">{mode === "login" ? "Welcome back" : "Create your account"}</h1>
-        <p className="mt-2 text-sm text-slate-500">{mode === "login" ? "Login to manage examinations." : "Sign up to create and manage examinations."}</p>
+        {mode !== "forgot" && <div className="mb-6 grid grid-cols-2 rounded-lg bg-slate-100 p-1">
+          <button type="button" onClick={() => { setMode("login"); setError(""); setSuccess(""); }} className={`rounded-md px-3 py-2 text-sm font-semibold ${mode === "login" ? "bg-white shadow" : "text-slate-500"}`}>Login</button>
+          <button type="button" onClick={() => { setMode("signup"); setError(""); setSuccess(""); }} className={`rounded-md px-3 py-2 text-sm font-semibold ${mode === "signup" ? "bg-white shadow" : "text-slate-500"}`}>Sign Up</button>
+        </div>}
+        <h1 className="text-2xl font-bold">{mode === "login" ? "Welcome back" : mode === "signup" ? "Create your account" : "Reset your password"}</h1>
+        <p className="mt-2 text-sm text-slate-500">{mode === "login" ? "Login to manage examinations." : mode === "signup" ? "Sign up to create and manage examinations." : "Enter your account email and a new password."}</p>
         <form onSubmit={handleSubmit} className="mt-6 space-y-4">
           {mode === "signup" && <label className="block"><span className="mb-2 block text-sm font-semibold">Full name</span><input value={name} onChange={(e) => setName(e.target.value)} required className="w-full rounded-lg border border-slate-300 px-3 py-3"/></label>}
           <label className="block"><span className="mb-2 block text-sm font-semibold">Email</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required className="w-full rounded-lg border border-slate-300 px-3 py-3"/></label>
-          <label className="block"><span className="mb-2 block text-sm font-semibold">Password</span><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} className="w-full rounded-lg border border-slate-300 px-3 py-3"/></label>
+          <label className="block"><span className="mb-2 block text-sm font-semibold">{mode === "forgot" ? "New password" : "Password"}</span><input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={6} className="w-full rounded-lg border border-slate-300 px-3 py-3"/></label>
           {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-          <button type="submit" className="w-full rounded-lg bg-blue-600 px-4 py-3 font-semibold text-white hover:bg-blue-700">{mode === "login" ? "Login" : "Sign Up"}</button>
+          {success && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{success}</p>}
+          <button type="submit" className="w-full rounded-lg bg-blue-600 px-4 py-3 font-semibold text-white hover:bg-blue-700">{mode === "login" ? "Login" : mode === "signup" ? "Sign Up" : "Reset Password"}</button>
         </form>
-        <p className="mt-5 text-center text-xs text-slate-400">Accounts are stored only in this browser for this local demo.</p>
+        {mode === "login" && <div className="mt-5 flex items-center justify-between text-sm"><button type="button" onClick={() => { setMode("forgot"); setError(""); setSuccess(""); }} className="font-semibold text-blue-600 hover:text-blue-700">Forgot password?</button><button type="button" onClick={() => { setMode("signup"); setError(""); setSuccess(""); }} className="font-semibold text-blue-600 hover:text-blue-700">Create account</button></div>}
+        {mode === "signup" && <button type="button" onClick={() => { setMode("login"); setError(""); setSuccess(""); }} className="mt-5 w-full text-center text-sm font-semibold text-blue-600 hover:text-blue-700">Already have an account? Login</button>}
+        {mode === "forgot" && <div className="mt-5 flex items-center justify-between text-sm"><button type="button" onClick={() => { setMode("login"); setError(""); setSuccess(""); }} className="font-semibold text-blue-600 hover:text-blue-700">Back to Login</button><button type="button" onClick={() => { setMode("signup"); setError(""); setSuccess(""); }} className="font-semibold text-blue-600 hover:text-blue-700">Create account</button></div>}
+        <p className="mt-5 text-center text-xs text-slate-400">Local demo: accounts and password resets are stored only in this browser.</p>
       </div>
     </div>
   );
